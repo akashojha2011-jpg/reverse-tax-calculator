@@ -26,6 +26,7 @@ export function Header() {
     { title: 'Reverse GST Calculator', url: '/tools/reverse-gst-calculator', category: 'Calculators' },
     { title: 'Reverse HST Calculator', url: '/tools/reverse-hst-calculator', category: 'Calculators' },
     { title: 'Reverse PST Calculator', url: '/tools/reverse-pst-calculator', category: 'Calculators' },
+    { title: 'US State Sales Tax Calculators (All 50 States)', url: '/states', category: 'Calculators' },
     { title: 'Compare State Sales Tax', url: '/compare-sales-tax', category: 'Calculators' },
     { title: 'Bulk Invoice Sales Tax', url: '/bulk-sales-tax-calculator', category: 'Calculators' },
     { title: 'Discount and Tax Calculator', url: '/discount-and-tax-calculator', category: 'Calculators' },
@@ -72,6 +73,13 @@ export function Header() {
               className="text-slate-800 hover:text-blue-600 transition-colors py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md"
             >
               Tools
+            </Link>
+
+            <Link
+              href="/states"
+              className="text-slate-800 hover:text-blue-600 transition-colors py-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 rounded-md font-semibold"
+            >
+              States
             </Link>
 
             <Link
@@ -135,6 +143,14 @@ export function Header() {
               className="block text-sm font-medium text-slate-700 py-2 border-b border-slate-100"
             >
               Tools
+            </Link>
+
+            <Link
+              href="/states"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block text-sm font-semibold text-blue-600 py-2 border-b border-slate-100"
+            >
+              State Calculators (All 50 States)
             </Link>
 
             <Link

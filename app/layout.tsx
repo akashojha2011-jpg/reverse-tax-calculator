@@ -33,14 +33,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: 'https://reversetaxcalculator.pro',
+    url: 'https://www.reversetaxcalculator.pro',
     siteName: 'Reverse Tax Calculator',
     title: 'Reverse Tax Calculator — Calculate Tax Included Price Backwards',
     description:
       'Free online tool to calculate pre-tax net prices and tax paid from total gross price. Supports US sales tax, UK/EU VAT, Canada GST/HST/PST, and payroll tax.',
     images: [
       {
-        url: 'https://reversetaxcalculator.pro/og-image.png',
+        url: 'https://www.reversetaxcalculator.pro/og-image.png',
         width: 1200,
         height: 630,
         alt: 'Reverse Tax Calculator — Free Online Financial Tool',
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     title: 'Reverse Tax Calculator — Calculate Tax Backwards from Total',
     description:
       'Free reverse tax calculator for sales tax, VAT, GST, HST, and payroll net-to-gross.',
-    images: ['https://reversetaxcalculator.pro/og-image.png'],
+    images: ['https://www.reversetaxcalculator.pro/og-image.png'],
   },
   robots: {
     index: true,

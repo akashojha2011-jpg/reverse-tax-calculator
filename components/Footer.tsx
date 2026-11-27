@@ -66,6 +66,11 @@ export function Footer() {
             </h3>
             <ul className="space-y-2.5 text-xs font-medium">
               <li>
+                <Link href="/states" className="text-blue-600 hover:text-blue-700 hover:underline transition-colors block font-semibold">
+                  All 50 US State Calculators
+                </Link>
+              </li>
+              <li>
                 <Link href="/guides/how-to-calculate-reverse-tax-percentage" className="text-slate-600 hover:text-blue-600 hover:underline transition-colors block">
                   Sales Tax Formula Guide
                 </Link>
@@ -169,7 +174,7 @@ export function Footer() {
             <span>•</span>
             <Link href="/colorado-reverse-sales-tax-calculator" className="hover:text-blue-600 hover:underline">Colorado (2.9%)</Link>
             <span>•</span>
-            <Link href="/data-sources" className="text-blue-600 font-semibold hover:underline">All 50 States Directory →</Link>
+            <Link href="/states" className="text-blue-600 font-bold hover:underline">All 50 States Directory →</Link>
           </div>
         </div>
 

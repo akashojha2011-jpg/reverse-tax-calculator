@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import Link from 'next/link'
 import { REGIONS, getRegionBySlug } from '@/data/regions'
 import { getUsStateTaxRate } from '@/data/us-tax-rates'
+import { getStateCompliance } from '@/lib/state-tax-helpers'
 import { CalculatorCard } from '@/components/CalculatorCard'
 import { FAQAccordion } from '@/components/FAQAccordion'
 import { RelatedCalculatorsGrid } from '@/components/RelatedCalculatorsGrid'
@@ -26,6 +27,9 @@ import {
   Calendar,
   Layers,
   Scale,
+  Truck,
+  FileCheck2,
+  Info,
 } from 'lucide-react'
 
 interface RegionPageProps {
@@ -52,8 +56,8 @@ export async function generateMetadata({ params }: RegionPageProps): Promise<Met
     }
   }
 
-  const title = `${region.name} Reverse ${region.taxName} Calculator (2026) — Calculate Pre-Tax Price`
-  const description = `Calculate the pre-tax price and ${region.taxName} paid backwards from any receipt or invoice in ${region.name}. Verified 2026 rates, formula, and local tax tables.`
+  const title = `${region.name} Reverse Sales Tax Calculator (2026) — Remove Sales Tax from Total`
+  const description = `Calculate pre-tax price and sales tax paid backwards from any receipt in ${region.name}. Verified 2026 state rate (${region.rate}%), local municipal surtaxes, exemptions, and exact formula.`
 
   return {
     title,
@@ -90,22 +94,13 @@ export default function RegionPage({ params }: RegionPageProps) {
     permanentRedirect(`/${canonicalSlug}`)
   }
 
-  // Look up authoritative state details if US state
+  // Look up authoritative state details and compliance rules if US state
   const usStateData = getUsStateTaxRate(region.slug)
+  const compliance = getStateCompliance(region.slug)
 
-  // Determine parent hub
-  let hubUrl = '/'
-  let hubName = 'Reverse Sales Tax Calculator'
-  if (region.taxName.includes('HST')) {
-    hubUrl = '/tools/reverse-hst-calculator'
-    hubName = 'Reverse HST Calculator'
-  } else if (region.taxName.includes('GST')) {
-    hubUrl = '/tools/reverse-gst-calculator'
-    hubName = 'Reverse GST Calculator'
-  } else if (region.taxName.includes('VAT')) {
-    hubUrl = '/tools/reverse-vat-calculator'
-    hubName = 'Reverse VAT Calculator'
-  }
+  // Parent hub is /states for US state calculators
+  const hubUrl = '/states'
+  const hubName = 'State Calculators'
 
   const authorityName = usStateData?.authorityName || `${region.name} Department of Revenue`
   const authorityUrl = usStateData?.authorityUrl
@@ -129,39 +124,45 @@ export default function RegionPage({ params }: RegionPageProps) {
     return { gross, net, tax: gross - net, tax1: 0, tax2: 0 }
   })
 
-  // Standard high-quality FAQs
-  const defaultFaqs = [
+  // Bespoke high-quality, state-specific FAQs addressing real user queries
+  const topCity = usStateData?.majorJurisdictions?.[0]
+
+  const bespokeFaqs = [
     {
-      question: `How do I reverse calculate ${region.name} ${region.taxName}?`,
-      answer: `To calculate the pre-tax price from a tax-inclusive ${region.name} total, divide your gross receipt amount by ${(1 + effectiveTotalRate / 100).toFixed(4).replace(/\.?0+$/, '')} (1 + ${effectiveTotalRate}% tax). The difference between the gross total and your pre-tax result is the exact ${region.taxName} paid.`,
+      question: `How do I calculate reverse sales tax in ${region.name} from a receipt total?`,
+      answer: `To isolate the pre-tax price from a tax-inclusive ${region.name} receipt, divide your gross total by ${(1 + effectiveTotalRate / 100).toFixed(4).replace(/\.?0+$/, '')} (1 + ${effectiveTotalRate}% base state tax).${
+        topCity
+          ? ` For purchases in ${topCity.name} with local surtax (${topCity.combinedRate}% combined), divide the gross receipt by ${(1 + topCity.combinedRate / 100).toFixed(4).replace(/\.?0+$/, '')}.`
+          : ''
+      } Subtracting the calculated pre-tax net from your gross receipt isolates the exact sales tax paid.`,
     },
     {
-      question: `What is the current ${region.taxName} rate in ${region.name}?`,
-      answer: `${region.name} enforces a ${region.rate === 0 ? '0.00% state rate' : `${region.rate.toFixed(2).replace(/\.?0+$/, '')}% base ${region.taxName}`}.${
-        region.maxCombinedRate && region.maxCombinedRate > region.rate
-          ? ` Local city, county, or district surtaxes can raise the combined rate up to ${region.maxCombinedRate}%.`
-          : ' There are no additional local municipal sales taxes.'
-      }`,
+      question: `Is ${region.name} an origin-based or destination-based sales tax jurisdiction?`,
+      answer: `${region.name} operates under a ${compliance.sourcing.toLowerCase()} sales tax system. ${compliance.sourcingExplanation}`,
     },
     {
-      question: `Why can't I just subtract ${region.rate}% from my ${region.name} receipt?`,
-      answer: `Subtracting ${region.rate}% directly from the gross total yields an incorrect number because sales tax is legally added to the lower net subtotal, not the final total. Dividing by 1 + tax rate accurately isolates the original pre-tax amount.`,
+      question: `Are shipping and handling delivery charges taxable in ${region.name}?`,
+      answer: compliance.shippingTaxable,
     },
     {
-      question: `Are groceries and essentials taxable in ${region.name}?`,
+      question: `Are groceries, prescription drugs, and clothing exempt in ${region.name}?`,
       answer: usStateData
-        ? `In ${region.name}, groceries are ${usStateData.rules.groceries.toLowerCase()}. Prescription drugs are ${usStateData.rules.prescriptionDrugs.toLowerCase()}.`
-        : `In ${region.name}, grocery items are generally exempt or taxed at reduced rates, while prescription medications are fully exempt.`,
+        ? `In ${region.name}, groceries are ${usStateData.rules.groceries.toLowerCase()}. Prescription drugs are ${usStateData.rules.prescriptionDrugs.toLowerCase()}. Clothing and apparel are ${usStateData.rules.clothing.toLowerCase()}.`
+        : `In ${region.name}, grocery items and prescription medications generally receive statutory exemptions or reduced tax rates.`,
+    },
+    {
+      question: `What official tax form and authority administers sales tax in ${region.name}?`,
+      answer: `Sales tax in ${region.name} is administered by the ${authorityName}. Businesses report and remit sales tax using ${compliance.officialForm} on a ${compliance.filingFrequencies.toLowerCase()} Out-of-state remote sellers are subject to economic nexus if annual sales exceed ${usStateData?.rules.economicNexus || '$100,000'}.`,
     },
   ]
 
-  const faqs = region.faqs && region.faqs.length >= 3 ? region.faqs : defaultFaqs
+  const faqs = bespokeFaqs
 
   // Structured Data Schemas
   const appSchema = {
     '@context': 'https://schema.org',
     '@type': 'WebApplication',
-    name: `${region.name} Reverse ${region.taxName} Calculator`,
+    name: `${region.name} Reverse Sales Tax Calculator`,
     url: `https://www.reversetaxcalculator.pro/${region.slug}-reverse-sales-tax-calculator`,
     applicationCategory: 'FinanceApplication',
     operatingSystem: 'All',
@@ -190,13 +191,15 @@ export default function RegionPage({ params }: RegionPageProps) {
     { id: 'how-to-use', label: `How to Use the ${region.name} Calculator` },
     { id: 'what-is-reverse-tax', label: `What is Reverse Sales Tax?` },
     { id: 'tax-formula', label: `Reverse Sales Tax Formula` },
-    { id: 'worked-examples', label: `Step-by-Step Worked Examples` },
+    { id: 'worked-examples', label: `Step-by-Step Worked Examples in ${region.name}` },
     { id: 'why-subtraction-fails', label: `Why Simple Percentage Subtraction Fails` },
     { id: 'state-tax-structure', label: `${region.name} Sales Tax Structure` },
+    { id: 'sourcing-and-shipping', label: `Sourcing Rules & Shipping Taxability` },
     ...(usStateData?.majorJurisdictions && usStateData.majorJurisdictions.length > 0
       ? [{ id: 'major-municipalities', label: `Major Municipal Rates in ${region.name}` }]
       : []),
     { id: 'tax-exemptions', label: `Exemptions: Groceries, Medicine & Apparel` },
+    { id: 'compliance-and-nexus', label: `Compliance, Return Forms & Economic Nexus` },
     { id: 'lookup-table', label: `${region.name} Reverse Tax Lookup Table` },
     { id: 'common-mistakes', label: `Common Calculation Mistakes to Avoid` },
     { id: 'faqs', label: `Frequently Asked Questions` },
@@ -547,6 +550,38 @@ export default function RegionPage({ params }: RegionPageProps) {
               )}
             </section>
 
+            {/* SECTION 6B: Sourcing Rules & Shipping Taxability */}
+            <section id="sourcing-and-shipping" className="scroll-mt-24 space-y-4">
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight m-0">
+                {region.name} Sales Tax Sourcing & Delivery Charge Rules
+              </h2>
+              <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
+                Applying the correct tax percentage when reversing sales tax requires understanding how {region.name} sources retail sales and treats freight:
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 space-y-2 shadow-2xs">
+                  <div className="flex items-center gap-2 font-bold text-slate-900 text-xs uppercase tracking-wider text-blue-700">
+                    <Scale className="w-4 h-4 text-blue-600" />
+                    <span>Sourcing Model: {compliance.sourcing}</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-700 m-0 leading-relaxed">
+                    {compliance.sourcingExplanation}
+                  </p>
+                </div>
+
+                <div className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 space-y-2 shadow-2xs">
+                  <div className="flex items-center gap-2 font-bold text-slate-900 text-xs uppercase tracking-wider text-emerald-700">
+                    <Truck className="w-4 h-4 text-emerald-600" />
+                    <span>Shipping & Freight Taxability</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-700 m-0 leading-relaxed">
+                    {compliance.shippingTaxable}
+                  </p>
+                </div>
+              </div>
+            </section>
+
             {/* SECTION 7: Major Municipalities Table */}
             {usStateData?.majorJurisdictions && usStateData.majorJurisdictions.length > 0 && (
               <section id="major-municipalities" className="scroll-mt-24 space-y-4">
@@ -636,6 +671,35 @@ export default function RegionPage({ params }: RegionPageProps) {
                   <strong>Economic Nexus for Online Sellers:</strong> Remote retailers with no physical presence in {region.name} are obligated to register and collect sales tax if their annual gross revenue into the state exceeds <strong>{usStateData.rules.economicNexus}</strong>.
                 </div>
               )}
+            </section>
+
+            {/* SECTION 8B: Compliance, Return Forms & Economic Nexus */}
+            <section id="compliance-and-nexus" className="scroll-mt-24 space-y-4">
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight m-0">
+                Sales Tax Filing Forms & Compliance in {region.name}
+              </h2>
+              <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
+                Businesses collecting sales tax in {region.name} must adhere to statutory filing calendars and reporting procedures administered by the {authorityUrl ? <a href={authorityUrl} target="_blank" rel="noopener noreferrer" className="text-blue-600 underline font-semibold">{authorityName}</a> : <strong>{authorityName}</strong>}:
+              </p>
+
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-sm space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Official Return Form</span>
+                    <p className="text-slate-900 font-semibold text-xs sm:text-sm m-0">{compliance.officialForm}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Filing Frequencies</span>
+                    <p className="text-slate-900 font-medium text-xs sm:text-sm m-0">{compliance.filingFrequencies}</p>
+                  </div>
+                  <div className="space-y-1 sm:col-span-2 pt-2 border-t border-slate-200">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Remote Seller Economic Nexus Threshold</span>
+                    <p className="text-slate-800 text-xs sm:text-sm m-0 leading-relaxed">
+                      Out-of-state remote merchants without physical presence in {region.name} must register and collect sales tax once annual sales reach <strong>{usStateData?.rules.economicNexus || '$100,000 in gross retail sales'}</strong>.
+                    </p>
+                  </div>
+                </div>
+              </div>
             </section>
 
             {/* SECTION 9: Pre-Calculated Lookup Table */}

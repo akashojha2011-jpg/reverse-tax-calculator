@@ -9,6 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const corePages = [
     '',
     '/tools',
+    '/states',
     '/tools/sales-tax-calculator',
     '/tools/sales-tax-breakdown',
     '/tools/reverse-vat-calculator',
